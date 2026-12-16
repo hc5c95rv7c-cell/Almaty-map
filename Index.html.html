@@ -1,0 +1,421 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Kok-Tobe town map</title>
+<meta name="claude:search" content="Interactive 3D map of a small stylised town below Kok-Tobe hill in Almaty, Kazakhstan. Drag to orbit, tap a building (bank, bookshop, cafe, chemist, clothes shop, post office, shoe shop, sports centre) and watch a footprint trail walk the route along the streets. Low-poly look with the Zailiyskiy Alatau mountains, TV tower and cable car. Also called a 3D town map or city model.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: full-bleed 3D canvas, floating title card top-left, compass top-right, dock with info card, stop chips and controls at the bottom. */
+:root{
+  --bg:#e9efe8; --panel:#fbfcfa; --panel-line:#d3dbd2; --ink:#16282a; --muted:#566665;
+  --accent:#d9480f; --accent-ink:#ffffff; --chip:#eef2ec; --shadow:0 6px 24px rgba(20,40,40,.16);
+  --font-head:'Space Grotesk','Segoe UI',system-ui,sans-serif; --font-body:'Inter','Segoe UI',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1a22; --panel:#16232a; --panel-line:#2a3c45; --ink:#e7efee; --muted:#93a8a8;
+  --accent:#ff8a4c; --accent-ink:#1a0f08; --chip:#1e2f37; --shadow:0 6px 24px rgba(0,0,0,.5); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1a22; --panel:#16232a; --panel-line:#2a3c45; --ink:#e7efee; --muted:#93a8a8;
+  --accent:#ff8a4c; --accent-ink:#1a0f08; --chip:#1e2f37; --shadow:0 6px 24px rgba(0,0,0,.5); color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:14px;overflow:hidden}
+#app{position:relative;height:100%;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pin{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;transform:translate(-50%,-100%);white-space:nowrap;pointer-events:auto;cursor:pointer;
+  background:var(--panel);border:1px solid var(--panel-line);border-radius:99px;padding:2px 9px 2px 2px;font-weight:600;font-size:12px;box-shadow:var(--shadow);color:var(--ink)}
+.pin b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--chip);color:var(--ink);font-family:var(--font-head);font-size:12px}
+.pin.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.pin.on b{background:var(--accent-ink);color:var(--accent)}
+.tag{position:absolute;left:0;top:0;transform:translate(-50%,-50%);white-space:nowrap;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--ink);opacity:.8;text-shadow:0 0 4px var(--panel),0 0 8px var(--panel)}
+.top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none;
+  padding:12px max(16px,env(safe-area-inset-left,0px)) 0 max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.title{pointer-events:auto;background:var(--panel);border:1px solid var(--panel-line);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow);min-width:0}
+.title h1{font-family:var(--font-head);font-size:18px;line-height:1.15;margin:0;text-wrap:balance}
+.title p{margin:3px 0 0;color:var(--muted);font-size:12px}
+.compass{pointer-events:auto;width:46px;height:46px;flex:none;border-radius:50%;background:var(--panel);border:1px solid var(--panel-line);box-shadow:var(--shadow);display:grid;place-items:center}
+.compass svg{width:34px;height:34px}
+.dock{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:10px;pointer-events:none;
+  padding-top:0;padding-bottom:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.dock>*{pointer-events:auto}
+.card{background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);max-width:480px;min-width:0}
+.card .row{display:flex;gap:10px;align-items:center}
+.badge{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font-family:var(--font-head);font-weight:700}
+.card h2{font-family:var(--font-head);font-size:17px;margin:0;line-height:1.2}
+.card .meta{color:var(--muted);font-size:12px}
+.card p{margin:8px 0 0;line-height:1.45}
+.card .where{margin-top:6px;color:var(--muted);font-size:12px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:thin;min-width:0}
+.chip{flex:none;display:flex;align-items:center;gap:6px;border:1px solid var(--panel-line);background:var(--panel);color:var(--ink);border-radius:99px;padding:6px 12px 6px 6px;font:600 13px var(--font-body);cursor:pointer;box-shadow:var(--shadow)}
+.chip b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--chip);font-family:var(--font-head);font-size:12px}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chip[aria-pressed="true"] b{background:var(--accent-ink);color:var(--accent)}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--panel-line);background:var(--panel);color:var(--ink);border-radius:10px;padding:9px 14px;font:600 13px var(--font-body);cursor:pointer;box-shadow:var(--shadow);display:flex;align-items:center;gap:8px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn svg{width:14px;height:14px;fill:currentColor}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#note{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:150px;color:var(--muted);font-size:11px;text-align:right;pointer-events:none;display:none}
+@media(min-width:900px){#note{display:block;bottom:14px}}
+@media(max-width:520px){.title p{display:none}.card p{font-size:13px}}
+</style>
+
+<div id="app">
+  <canvas id="c" tabindex="0" aria-label="3D map of the town below Kok-Tobe, Almaty"></canvas>
+  <div id="labels"></div>
+  <div class="top">
+    <div class="title"><h1>Almaty · Kok-Tobe town map</h1><p>Drag to rotate, scroll to zoom, tap a building</p></div>
+    <div class="compass" title="North"><svg viewBox="0 0 40 40"><g id="needle"><path d="M20 4 L25 20 L20 17 L15 20Z" fill="var(--accent)"/><path d="M20 36 L25 20 L20 23 L15 20Z" fill="var(--muted)" opacity=".6"/></g><text x="20" y="3.5" text-anchor="middle" font-size="0" fill="var(--ink)">N</text></svg></div>
+  </div>
+  <div class="dock">
+    <div class="card" id="card" aria-live="polite"></div>
+    <div class="chips" id="chips" role="group" aria-label="Stops in walking order"></div>
+    <div class="ctrl">
+      <button class="btn primary" id="walk"></button>
+      <button class="btn" id="reset"><svg viewBox="0 0 16 16"><path d="M8 1 L15 8 L12.5 8 L12.5 15 L3.5 15 L3.5 8 L1 8Z"/></svg>Overview</button>
+    </div>
+  </div>
+  <div id="note">Stylised map, not to scale · Kok-Tobe is about 1,100 m above sea level</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+const T=THREE, $=id=>document.getElementById(id);
+const app=$('app'), canvas=$('c');
+const renderer=new T.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputEncoding=T.sRGBEncoding;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap;
+const scene=new T.Scene();
+scene.fog=new T.Fog(0xcfe4f0,260,720);
+const camera=new T.PerspectiveCamera(48,1,1,1400);
+const controls=new T.OrbitControls(camera,canvas);
+controls.enableDamping=true; controls.dampingFactor=.08; controls.maxPolarAngle=1.45; controls.minDistance=10; controls.maxDistance=340;
+const hemi=new T.HemisphereLight(0xffffff,0x6f8a5a,.9); scene.add(hemi);
+const sun=new T.DirectionalLight(0xffffff,1); sun.position.set(70,120,90); sun.target.position.set(12,0,24);
+sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-95,right:95,top:95,bottom:-95,near:10,far:320}); sun.shadow.bias=-.0006;
+scene.add(sun,sun.target);
+
+/* ---------- theme ---------- */
+function isDark(){const t=document.documentElement.getAttribute('data-theme');return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
+function applyTheme(){const d=isDark();const c=new T.Color(d?0x0e1c27:0xcfe4f0);scene.background=c;scene.fog.color=c;hemi.intensity=d?.5:.9;sun.intensity=d?.45:1;sun.color.set(d?0xaec4ff:0xffffff)}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
+new MutationObserver(applyTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+applyTheme();
+
+/* ---------- terrain ---------- */
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
+const HC={x:115,z:-30};
+function H(x,z){
+  const m=sm(-50,-190,z);
+  const ridge=58+22*Math.sin(x*.025+.8)+14*Math.sin(x*.06+z*.02);
+  const noise=4*Math.sin(x*.13)*Math.cos(z*.11)+2.5*Math.sin(x*.31+z*.27);
+  let h=m*(ridge+noise);
+  const dx=x-HC.x,dz=z-HC.z,dx2=x-142,dz2=z+8;
+  const hill=34*Math.exp(-(dx*dx+dz*dz)/(2*27*27))+7*Math.exp(-(dx2*dx2+dz2*dz2)/(2*14*14));
+  h+=hill*sm(50,80,x);
+  return h;
+}
+{
+  const g=new T.PlaneGeometry(800,700,260,230); g.rotateX(-Math.PI/2); g.translate(60,0,-80);
+  const p=g.attributes.position, col=new Float32Array(p.count*3), c=new T.Color();
+  const grass=new T.Color('#86ad5f'), dry=new T.Color('#9a9c6c'), rock=new T.Color('#8f8b84'), snow=new T.Color('#f2f5f7');
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i),h=H(x,z); p.setY(i,h);
+    const j=.5+.5*Math.sin(x*.21)*Math.cos(z*.17);
+    c.copy(grass).lerp(dry,sm(6,28,h)*.8+ (j-.5)*.15).lerp(rock,sm(28,52,h)).lerp(snow,sm(58,78,h));
+    col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;
+  }
+  g.setAttribute('color',new T.BufferAttribute(col,3)); g.computeVertexNormals();
+  const mesh=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true}));
+  mesh.receiveShadow=true; scene.add(mesh);
+}
+
+/* ---------- materials & helpers ---------- */
+const mats={};
+function M(c,o){o=o||{};const k=c+JSON.stringify(o);return mats[k]||(mats[k]=new T.MeshStandardMaterial(Object.assign({color:c,roughness:.85,metalness:0},o)))}
+function shade(m){m.castShadow=true;m.receiveShadow=true;return m}
+function B(g,w,h,d,c,x,y,z,o){const m=shade(new T.Mesh(new T.BoxGeometry(w,h,d),M(c,o)));m.position.set(x,y+h/2,z);g.add(m);return m}
+function C(g,rt,rb,h,c,x,y,z,seg,o){const m=shade(new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg||16),M(c,o)));m.position.set(x,y+h/2,z);g.add(m);return m}
+function S(g,r,c,x,y,z,o){const m=shade(new T.Mesh(new T.SphereGeometry(r,14,10),M(c,o)));m.position.set(x,y,z);g.add(m);return m}
+const GLASS={color:'#a9d6e8',roughness:.2,metalness:.1,transparent:true,opacity:.75};
+function sign(g,text,bg,fg,w,h,x,y,z,ry){
+  const cv=document.createElement('canvas');cv.width=512;cv.height=Math.round(512*h/w);const x2=cv.getContext('2d');
+  x2.fillStyle=bg;x2.fillRect(0,0,cv.width,cv.height);x2.fillStyle=fg;x2.font='700 '+Math.round(cv.height*.58)+'px "Space Grotesk",Arial,sans-serif';x2.textAlign='center';x2.textBaseline='middle';x2.fillText(text,cv.width/2,cv.height/2+3);
+  const t=new T.CanvasTexture(cv);t.encoding=T.sRGBEncoding;t.anisotropy=4;
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:t}));m.position.set(x,y,z);if(ry)m.rotation.y=ry;g.add(m);return m;
+}
+function door(g,d,x){B(g,1.8,3.1,.25,'#2f2a28',x||0,0,d/2+.05)}
+function win(g,w,h,x,y,z,ry){const m=new T.Mesh(new T.BoxGeometry(w,h,.15),M('#8fc3da',GLASS));m.position.set(x,y,z);if(ry)m.rotation.y=ry;g.add(m);return m}
+function gable(g,len,r,c,x,topY,z){const ge=new T.CylinderGeometry(r,r,len,3);ge.rotateZ(Math.PI/2);ge.rotateX(-Math.PI/2);const m=shade(new T.Mesh(ge,M(c)));m.position.set(x,topY-r/2,z);g.add(m);return m}
+
+/* ---------- town grid ---------- */
+const VX=[-60,-36,-12,12,36], HZ=[-24,0,24,48,72], RW=5;
+const roadGroup=new T.Group(); scene.add(roadGroup);
+const roadMat=new T.MeshStandardMaterial({color:0x3c4047,roughness:.95});
+function roadBox(x0,z0,x1,z1){const w=Math.abs(x1-x0)||RW,d=Math.abs(z1-z0)||RW;const m=new T.Mesh(new T.BoxGeometry(w,.1,d),roadMat);m.position.set((x0+x1)/2,.06,(z0+z1)/2);m.receiveShadow=true;roadGroup.add(m)}
+const dashes=[];
+VX.forEach(x=>{roadBox(x,-24-RW/2,x,72+RW/2);for(let z=-22;z<72;z+=5)dashes.push([x,z,.25,2.4])});
+HZ.forEach(z=>{const x1=z===0?62:36;roadBox(-60-RW/2,z,x1+RW/2,z);for(let x=-58;x<x1;x+=5)dashes.push([x,z,2.4,.25])});
+{
+  const im=new T.InstancedMesh(new T.BoxGeometry(1,.04,1),new T.MeshBasicMaterial({color:0xe9e6d2}),dashes.length),m4=new T.Matrix4();
+  dashes.forEach((d,i)=>{m4.compose(new T.Vector3(d[0],.13,d[1]),new T.Quaternion(),new T.Vector3(d[2],1,d[3]));im.setMatrixAt(i,m4)});scene.add(im);
+}
+// pavement plates for every block
+const COLS=[[-60,-36],[-36,-12],[-12,12],[12,36],[36,62]], ROWS=[[-24,0],[0,24],[24,48],[48,72]];
+const plateMat=new T.MeshStandardMaterial({color:0xc4c6bd,roughness:1});
+COLS.forEach(c=>ROWS.forEach(r=>{const x0=c[0]+RW/2,x1=c[1]-(c[1]===62?0:RW/2),z0=r[0]+RW/2,z1=r[1]-RW/2;
+  const m=new T.Mesh(new T.BoxGeometry(x1-x0,.08,z1-z0),plateMat);m.position.set((x0+x1)/2,.04,(z0+z1)/2);m.receiveShadow=true;scene.add(m)}));
+
+/* ---------- Kok-Tobe road ---------- */
+const hillPts=[[36,0],[62,0],[70,-14],[76,-28]];
+for(let i=0;i<=140;i++){const t=i/140,th=Math.PI+t*Math.PI*3.1,r=39-33*t;hillPts.push([HC.x+Math.cos(th)*r,HC.z+Math.sin(th)*r*.95])}
+function ribbon(pts,w,color,lift){
+  const pos=[],idx=[];const n=pts.length;
+  for(let i=0;i<n;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)];let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
+    const nx=-dz*w/2,nz=dx*w/2;const x=pts[i][0],z=pts[i][1];
+    pos.push(x+nx,H(x+nx,z+nz)+lift,z+nz, x-nx,H(x-nx,z-nz)+lift,z-nz);
+    if(i<n-1){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+  const m=new T.Mesh(g,new T.MeshStandardMaterial({color,roughness:.95,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.receiveShadow=true;scene.add(m);
+}
+{ // densify connector so ribbon follows terrain
+  const dense=[];for(let i=0;i<hillPts.length-1;i++){const a=hillPts[i],b=hillPts[i+1],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2));for(let k=0;k<n;k++)dense.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
+  dense.push(hillPts[hillPts.length-1]);
+  ribbon(dense,3.4,0x41454c,.55);
+  window.__hillDense=dense;
+}
+
+/* ---------- Kok-Tobe summit: TV tower + cable car ---------- */
+const top=new T.Group();const hTop=H(HC.x,HC.z);top.position.set(HC.x,hTop,HC.z);scene.add(top);
+{
+  B(top,14,.8,14,'#9aa3a8',0,0,0);
+  const st=['#e8e8e8','#d23b2f'];
+  for(let i=0;i<6;i++){C(top,1.6-i*.2,1.75-i*.2,5,st[i%2],0,.8+i*5,0,8)}
+  C(top,3.6,3.6,.7,'#c9ced1',0,26.5,0,16);C(top,2.4,3.6,1.6,'#e6e8ea',0,27.2,0,16);
+  for(let i=0;i<4;i++)C(top,.35-i*.05,.5-i*.05,5,i%2?'#d23b2f':'#f4f4f4',0,28.8+i*5,0,6);
+  S(top,.5,'#ff3b30',0,49,0,{emissive:'#ff3b30',emissiveIntensity:.8});
+  B(top,6,2.6,6,'#6b7076',-8,.8,5);B(top,3,1,3,'#c5ccd0',-8,3.4,5);
+}
+const cable={lo:new T.Vector3(80,0,-6),mid:new T.Vector3(96,0,-16.5),hi:new T.Vector3(108,0,-24)};
+cable.lo.y=H(80,-6)+5;cable.mid.y=H(96,-16.5)+10;cable.hi.y=H(108,-24)+5;
+{
+  [[cable.lo,5],[cable.mid,10],[cable.hi,5]].forEach(([p,h])=>{const g=new T.Group();g.position.set(p.x,p.y-h,p.z);scene.add(g);
+    if(h===5)B(g,6,h-.5,6,'#b9c0c4',0,0,0);else C(g,.45,.7,h,'#8a9195',0,0,0,8)});
+  const lg=new T.BufferGeometry().setFromPoints([cable.lo,cable.mid,cable.hi]);
+  scene.add(new T.Line(lg,new T.LineBasicMaterial({color:0x222222})));
+}
+const cabins=[0xd23b2f,0x2f6fd2].map(c=>{const g=new T.Group();B(g,2.4,1.8,2,'#'+c.toString(16).padStart(6,'0'),0,-2.2,0);B(g,.12,1.4,.12,'#333',0,-.5,0);scene.add(g);return g});
+const cabLen=[cable.lo.distanceTo(cable.mid),cable.mid.distanceTo(cable.hi)];
+function cablePos(s,out){let d=s*(cabLen[0]+cabLen[1]);if(d<cabLen[0])return out.lerpVectors(cable.lo,cable.mid,d/cabLen[0]);return out.lerpVectors(cable.mid,cable.hi,(d-cabLen[0])/cabLen[1])}
+
+/* ---------- trees ---------- */
+{
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const pts=[];
+  const near=(x,z)=>window.__hillDense.some(p=>Math.hypot(p[0]-x,p[1]-z)<5);
+  for(let n=0;n<2600&&pts.length<520;n++){
+    const x=-200+rnd()*520,z=-230+rnd()*330;
+    if(x>-68&&x<66&&z>-30&&z<80)continue;
+    const h=H(x,z);if(h<.2||h>44||rnd()>1-h/48)continue;
+    if(Math.hypot(x-HC.x,z-HC.z)<10||near(x,z))continue;
+    pts.push([x,h,z]);
+  }
+  for(let x=-57;x<=57;x+=7){[20.4,27.6].forEach(z=>{if([-24,0,24].some(d=>Math.abs(x-d)<4.5))return;pts.push([x,.1,z])})}
+  const fol=new T.InstancedMesh(new T.ConeGeometry(1.7,4.6,7),new T.MeshStandardMaterial({roughness:.9}),pts.length);
+  const trk=new T.InstancedMesh(new T.CylinderGeometry(.25,.3,1.4,6),M('#6b4a32'),pts.length);
+  const m4=new T.Matrix4(),col=new T.Color();
+  pts.forEach((p,i)=>{const s=.7+rnd()*.8;m4.compose(new T.Vector3(p[0],p[1]+(1.4+2.3)*s,p[2]),new T.Quaternion(),new T.Vector3(s,s,s));fol.setMatrixAt(i,m4);
+    m4.compose(new T.Vector3(p[0],p[1]+.7*s,p[2]),new T.Quaternion(),new T.Vector3(s,s,s));trk.setMatrixAt(i,m4);
+    col.setHSL(.27+rnd()*.07,.45,.28+rnd()*.12);fol.setColorAt(i,col)});
+  fol.castShadow=true;scene.add(fol,trk);
+}
+
+/* ---------- the eight buildings ---------- */
+const spots=[];
+function addSpot(o){spots.push(o);}
+function build(o,fn){const g=new T.Group();g.position.set(o.cx,0.08,o.cz);g.rotation.y=o.rot;fn(g);g.traverse(m=>{if(m.isMesh)m.userData.sid=o.id});scene.add(g);o.group=g;o.dirv=new T.Vector3(Math.sin(o.rot),0,Math.cos(o.rot));return o}
+
+const defs=[
+ {id:'bank',name:'Bank',cx:-24,cz:12,rot:0,stop:[-24,18],h:11,r:9,desc:'Cash machines, savings accounts and currency exchange. Bring your passport to change money into tenge (KZT).',where:'Main Street, south side, west end',
+  fn:g=>{B(g,12,8,10,'#b9c2d0',0,0,0);B(g,12.8,.8,10.8,'#8e98a8',0,8,0);B(g,12.4,1.4,.5,'#8e98a8',0,8.8,5);
+    [-4.5,-1.5,1.5,4.5].forEach(x=>C(g,.45,.5,7.4,'#e5e8ee',x,.4,5.7,14));B(g,12,.4,2.6,'#8e98a8',0,0,5.9);B(g,12.4,.3,.9,'#8e98a8',0,0,7.5);
+    door(g,10);win(g,2.4,3,-7.3,3.4,2,0);win(g,2.4,3,7.3,3.4,2,0);
+    sign(g,'BANK','#1d3557','#ffffff',5.2,1.1,0,9.5,5.5)}},
+ {id:'chemist',name:"Chemist's",cx:-24,cz:36,rot:Math.PI,stop:[-24,32],h:10,r:9,desc:'Medicines, vitamins and first aid. The green cross shows a pharmacy. Staff can advise on mountain sunburn and sore feet.',where:'Main Street, north side, west end',
+  fn:g=>{B(g,11,6,9,'#f1f4f1',0,0,0);B(g,11.6,.7,9.6,'#2e9e5b',0,6,0);door(g,9);win(g,2.6,2.6,-3.8,3,4.55);win(g,2.6,2.6,3.8,3,4.55);
+    B(g,3.2,1,.6,'#1ea34f',0,7.6,0);B(g,1,3.2,.6,'#1ea34f',0,6.7,0);B(g,.9,.9,.2,'#1ea34f',0,4.9,4.62);
+    sign(g,'CHEMIST','#ffffff','#1b7f43',4.8,1,0,5.2,4.55)}},
+ {id:'bookshop',name:'Bookshop',cx:0,cz:12,rot:0,stop:[0,18],h:10,r:9,desc:'New and second-hand books in Kazakh, Russian and English, plus maps of the Trans-Ili Alatau trails.',where:'Main Street, south side, centre',
+  fn:g=>{B(g,12,5.5,9,'#a3523f',0,0,0);B(g,12.6,.6,9.6,'#4b2e2a',0,5.5,0);door(g,9);win(g,3,2.6,-4,2.8,4.55);win(g,3,2.6,4,2.8,4.55);
+    const cs=['#e63946','#f4a261','#2a9d8f','#457b9d','#e9c46a'];for(let i=0;i<5;i++){B(g,.5,.9+i%2*.3,.7,cs[i],-5.1+i*.55,0,5.8);B(g,.5,.9,.7,cs[(i+2)%5],4+i*.55,0,5.8)}
+    const l=B(g,3,.2,2.6,'#f6efdc',-1.5,6.5,0);l.rotation.z=.35;const r=B(g,3,.2,2.6,'#fff8e6',1.5,6.5,0);r.rotation.z=-.35;
+    sign(g,'BOOKS','#2b1d1a','#f6efdc',4.4,1,0,4.9,4.55)}},
+ {id:'clothes',name:'Clothes shop',cx:0,cz:36,rot:Math.PI,stop:[0,32],h:9,r:9,desc:'Coats, scarves and fleeces. Almaty winters are cold and the hill is breezy, so layers sell well here.',where:'Main Street, north side, centre',
+  fn:g=>{B(g,12,6.5,9,'#d67aa0',0,0,0);B(g,12.6,.6,9.6,'#8d3d5f',0,6.5,0);door(g,9,4.2);win(g,6.2,3.2,-1.6,.9+1.6,4.6,0);
+    [-3.4,-1.6,.2].forEach((x,i)=>{C(g,.45,.6,1.6,['#264653','#e9c46a','#2a9d8f'][i],x,.1,4,10);S(g,.35,'#e8d3c0',x,1.95,4)});
+    [-5,5].forEach(x=>{C(g,.08,.08,2.4,'#444',x,0,6.8,6);B(g,.1,.1,2.2,'#444',x,2.3,6.8).rotation.y=Math.PI/2;['#e76f51','#2a9d8f','#e9c46a'].forEach((c,i)=>B(g,.2,1.2,.6,c,x,1,6.8+(i-1)*.55))});
+    sign(g,'CLOTHES','#ffffff','#8d3d5f',5,1,0,5.7,4.62)}},
+ {id:'cafe',name:'Café',cx:24,cz:12,rot:0,stop:[24,18],h:8,r:9,desc:'Hot tea with baursak (fried dough), coffee and plov at lunch. Tables outside when the sun is out.',where:'Main Street, south side, east end',
+  fn:g=>{B(g,10,4.8,8,'#ecdcb9',0,0,0);B(g,10.6,.5,8.6,'#7a5a3b',0,4.8,0);B(g,1.2,2,1.2,'#8a6c4d',-3,5.3,-1.5);door(g,8);win(g,2.6,2.2,-3.6,2.4,4.05);win(g,2.6,2.2,3.6,2.4,4.05);
+    for(let i=0;i<8;i++){const a=B(g,1.25,.15,1.9,i%2?'#ffffff':'#d63b3b',-4.4+i*1.25,3.7,4.9);a.rotation.x=.45}
+    [-3.4,3.4].forEach(x=>{C(g,.07,.07,1.9,'#555',x,0,7.4,6);C(g,1.5,.05,.6,'#d63b3b',x,1.9,7.4,12);C(g,.6,.6,.12,'#8a6c4d',x,.7,7.4,12);C(g,.12,.12,.7,'#555',x,0,7.4,6)});
+    sign(g,'CAFÉ','#3a2a1f','#f4e6c8',3.6,.95,0,4.2,4.1)}},
+ {id:'post',name:'Post office',cx:24,cz:36,rot:Math.PI,stop:[24,32],h:12,r:9,desc:'Stamps, letters and parcels. Postcards of Kok-Tobe and the cable car are on the counter.',where:'Main Street, north side, east end',
+  fn:g=>{B(g,12,7,9,'#2f5d9c',0,0,0);B(g,12.6,.6,9.6,'#f2c230',0,7,0);B(g,12.1,.5,9.1,'#f2c230',0,4.3,0);door(g,9);win(g,2.6,2.2,-4,2.2,4.55);win(g,2.6,2.2,4,2.2,4.55);
+    B(g,2.6,4,2.6,'#244a7c',3.5,7.6,-1);C(g,.9,.9,.15,'#ffffff',3.5,9.3,.38,20).rotation.x=Math.PI/2;
+    C(g,.55,.55,1.8,'#d23b2f',5.2,0,6.2,14);C(g,.58,.58,.2,'#a52a21',5.2,1.8,6.2,14);
+    sign(g,'POST OFFICE','#f2c230','#1c2f4a',6.4,1,0,5.2,4.55)}},
+ {id:'shoe',name:'Shoe shop',cx:48,cz:12,rot:-Math.PI/2,stop:[43.6,12],h:10,r:8,desc:'Trainers and sturdy hiking boots for the Kok-Tobe trails. Ask for waterproof soles in spring.',where:'East Avenue, east side, south end',
+  fn:g=>{B(g,10,5,8,'#4b8a7a',0,0,0);B(g,10.6,.5,8.6,'#2d5b50',0,5,0);door(g,8);win(g,2.6,2.2,-3.6,2.4,4.05);win(g,2.6,2.2,3.6,2.4,4.05);
+    B(g,4.6,.5,1.7,'#2b2b2b',0,5.5,0);B(g,2.2,1.2,1.5,'#e76f51',-1,6,0);B(g,1.8,.8,1.5,'#e76f51',1.1,5.8,0);S(g,.85,'#e76f51',2.2,6.05,0);B(g,.9,.15,.9,'#fff',-.9,6.65,0);
+    [0,1].forEach(i=>{B(g,1.6,.8,1.1,['#e9c46a','#2a9d8f'][i],-4+i*1.8,0,5.8)});B(g,1.6,.8,1.1,'#e76f51',-3.2,.8,5.8);
+    sign(g,'SHOES','#1f3d36','#ffffff',3.6,.95,0,4.2,4.1)}},
+ {id:'sports',name:'Sports centre',cx:46,cz:36,rot:-Math.PI/2,stop:[39.6,36],h:11,r:11,desc:'Swimming pool, gym and indoor courts. Outdoor tennis court at the back for a game after the walk.',where:'East Avenue, east side, north end',
+  fn:g=>{B(g,16,6,12,'#5b6f8f',0,0,0);
+    const ge=new T.CylinderGeometry(6.2,6.2,16.4,24);ge.rotateZ(Math.PI/2);const rf=shade(new T.Mesh(ge,M('#dfe6ee')));rf.position.set(0,6,0);rf.scale.set(1,.5,1);g.add(rf);
+    win(g,14,1.3,0,3.6,6.05,0);door(g,12);B(g,5,.3,2.4,'#c94f3d',0,3.4,6.9);
+    sign(g,'SPORTS CENTRE','#c94f3d','#ffffff',8.6,1.4,0,5.4,6.1);
+    const ct=B(g,7,.06,12,'#3d8b5a',0,-.02,-10.5);[[7.1,.12,0,.2],[.12,12,0,.2]].forEach(()=>{});
+    B(g,7,.08,.12,'#fff',0,.06,-10.5);B(g,.12,.08,12,'#fff',0,.06,-10.5);B(g,.12,.08,12,'#fff',-2.6,.06,-10.5);B(g,.12,.08,12,'#fff',2.6,.06,-10.5)}}
+];
+defs.forEach(o=>addSpot(build(o,o.fn)));
+const ORDER=['bank','chemist','bookshop','clothes','cafe','post','shoe','sports'];
+spots.forEach(s=>{s.num=ORDER.indexOf(s.id)+1});
+const byId=Object.fromEntries(spots.map(s=>[s.id,s]));
+
+/* ---------- filler blocks ---------- */
+{
+  const wc=document.createElement('canvas');wc.width=wc.height=64;const w2=wc.getContext('2d');w2.fillStyle='#fff';w2.fillRect(0,0,64,64);w2.fillStyle='#6d889f';
+  for(let y=0;y<2;y++)for(let x=0;x<2;x++)w2.fillRect(6+x*32,8+y*28,20,16);
+  const base=new T.CanvasTexture(wc);base.encoding=T.sRGBEncoding;base.wrapS=base.wrapT=T.RepeatWrapping;
+  const pal=['#d8cfc0','#c9d1d6','#e2d6c4','#cdbfae','#d6c3b8','#bfc9c2'];let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const taken=new Set(spots.map(s=>s.cx+','+s.cz));
+  const centresX=[-48,-24,0,24,48],centresZ=[-12,12,36,60];
+  centresX.forEach(cx=>centresZ.forEach(cz=>{
+    if(taken.has(cx+','+cz))return;
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>{
+      const w=7+rnd()*2.2,d=7+rnd()*2.2,h=5+Math.floor(rnd()*3)*3.2;
+      const tex=base.clone();tex.needsUpdate=true;tex.repeat.set(Math.round(w/4),Math.round(h/3.6));
+      const m=shade(new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:pal[Math.floor(rnd()*pal.length)],map:tex,roughness:.9})));
+      m.position.set(cx+a*5+(rnd()-.5)*1.2,.08+h/2,cz+b*5+(rnd()-.5)*1.2);scene.add(m);
+    })}));
+}
+
+/* ---------- route and footprints ---------- */
+const route=[[-60,24],[-24,24],'bank',[-24,24],'chemist',[-24,24],[0,24],'bookshop',[0,24],'clothes',[0,24],[24,24],'cafe',[24,24],'post',[24,24],[36,24],[36,12],'shoe',[36,12],[36,36],'sports'];
+const pts=[],stops=[];
+route.forEach(r=>{if(typeof r==='string'){const s=byId[r];pts.push(new T.Vector3(s.stop[0],0,s.stop[1]));stops.push({id:r,idx:pts.length-1})}else pts.push(new T.Vector3(r[0],0,r[1]))});
+const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+pts[i].distanceTo(pts[i-1]));
+const total=cum[cum.length-1];stops.forEach(s=>s.d=cum[s.idx]);
+function posAt(d,out){d=clamp(d,0,total);let i=1;while(i<cum.length-1&&cum[i]<d)i++;const t=(d-cum[i-1])/((cum[i]-cum[i-1])||1);out.lerpVectors(pts[i-1],pts[i],t);return out}
+function dirAt(d,out){d=clamp(d,0,total-.01);let i=1;while(i<cum.length-1&&cum[i]<=d)i++;return out.subVectors(pts[i],pts[i-1]).normalize()}
+const prints=[];{const v=new T.Vector3(),dv=new T.Vector3();for(let d=1,k=0;d<total;d+=1.9,k++){posAt(d,v);dirAt(d,dv);const side=k%2?1:-1;prints.push({d,x:v.x-dv.z*.55*side,z:v.z+dv.x*.55*side,a:Math.atan2(dv.x,dv.z)})}}
+const fpGeo=new T.CircleGeometry(.4,10);fpGeo.rotateX(-Math.PI/2);fpGeo.scale(.75,1,1.45);
+function makePrints(op,order){const im=new T.InstancedMesh(fpGeo,new T.MeshBasicMaterial({color:0xff6a1f,transparent:true,opacity:op,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}),prints.length);
+  const m4=new T.Matrix4(),q=new T.Quaternion(),up=new T.Vector3(0,1,0);prints.forEach((p,i)=>{q.setFromAxisAngle(up,p.a);m4.compose(new T.Vector3(p.x,.2,p.z),q,new T.Vector3(1,1,1));im.setMatrixAt(i,m4)});im.renderOrder=order;scene.add(im);return im}
+const ghost=makePrints(.38,2), live=makePrints(1,3); live.count=0;
+
+/* walker */
+const walker=new T.Group();{const b=new T.Mesh(new T.ConeGeometry(.8,2.4,12),new T.MeshStandardMaterial({color:0xff6a1f,emissive:0xff4400,emissiveIntensity:.5}));b.position.y=1.3;const h=new T.Mesh(new T.SphereGeometry(.55,12,10),new T.MeshStandardMaterial({color:0xffe0c8}));h.position.y=2.9;
+  const ring=new T.Mesh(new T.RingGeometry(1.2,1.6,24).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xff6a1f,transparent:true,opacity:.6}));ring.position.y=.25;walker.add(b,h,ring);b.castShadow=true}
+walker.position.set(pts[0].x,.1,pts[0].z);scene.add(walker);
+// start flag
+{const g=new T.Group();g.position.set(-60,0,24);C(g,.1,.1,4,'#333',0,0,-4,6);B(g,1.8,1,.1,'#ff6a1f',.9,3,-4);scene.add(g)}
+
+/* selection ring */
+const selRing=new T.Mesh(new T.RingGeometry(.92,1,48).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xff6a1f,transparent:true,opacity:.95,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-6}));selRing.visible=false;selRing.renderOrder=4;scene.add(selRing);
+
+/* ---------- labels ---------- */
+const labels=$('labels'),L=[];
+spots.forEach(s=>{const el=document.createElement('div');el.className='pin';el.innerHTML='<b>'+s.num+'</b>'+s.name;el.addEventListener('click',()=>select(s.id,true));labels.appendChild(el);L.push({el,p:new T.Vector3(s.cx,s.h+2.5,s.cz),s})});
+[['Kok-Tobe · TV tower',new T.Vector3(HC.x,hTop+55,HC.z)],['Zailiyskiy Alatau',new T.Vector3(40,70,-150)],['Main Street',new T.Vector3(-45,1,24)],['Kok-Tobe road',new T.Vector3(66,1,-3)],['East Avenue',new T.Vector3(36,1,52)],['Cable car',new T.Vector3(92,cable.mid.y+8,-16.5)],['Start',new T.Vector3(-60,6,20)]].forEach(([t,p])=>{const el=document.createElement('div');el.className='tag';el.textContent=t;labels.appendChild(el);L.push({el,p,tag:true})});
+
+/* ---------- UI ---------- */
+const chips=$('chips'),card=$('card'),walkBtn=$('walk');
+ORDER.forEach(id=>{const s=byId[id],b=document.createElement('button');b.className='chip';b.setAttribute('aria-pressed','false');b.dataset.id=id;b.innerHTML='<b>'+s.num+'</b>'+s.name;b.addEventListener('click',()=>select(id,true));chips.appendChild(b)});
+let selected=null;
+function showIntro(){card.innerHTML='<div class="row"><div><h2>Eight stops along Main Street</h2><div class="meta">Footprints show the walking order</div></div></div><p>Pick a place from the list, or press Walk the route to follow the trail from the west end to the sports centre.</p>'}
+showIntro();
+function select(id,fly){
+  const s=byId[id];selected=s;
+  if(fly){pauseWalk();const t=new T.Vector3(s.cx,3,s.cz);flyTo(t.clone().addScaledVector(s.dirv,26).add(new T.Vector3(0,17,0)),t)}
+  chips.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.id===id)));
+  L.forEach(l=>{if(l.s)l.el.classList.toggle('on',l.s===s)});
+  const next=ORDER[s.num];
+  card.innerHTML='<div class="row"><div class="badge">'+s.num+'</div><div><h2>'+s.name+'</h2><div class="meta">Stop '+s.num+' of 8'+(next?' · next: '+byId[next].name:' · last stop')+'</div></div></div><p>'+s.desc+'</p><div class="where">'+s.where+'</div>';
+  selRing.visible=true;selRing.position.set(s.cx,.3,s.cz);selRing.scale.setScalar(s.r);
+  const ch=chips.querySelector('[data-id="'+id+'"]');if(ch&&ch.scrollIntoView){const c=chips,l=ch.offsetLeft-c.clientWidth/2+ch.offsetWidth/2;c.scrollTo({left:l,behavior:'smooth'})}
+}
+function clearSel(){selected=null;selRing.visible=false;chips.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed','false'));L.forEach(l=>l.s&&l.el.classList.remove('on'));showIntro()}
+
+/* camera moves */
+let fly=null,follow=false;
+const OV={p:new T.Vector3(45,92,138),t:new T.Vector3(48,4,6)};
+camera.position.copy(OV.p);controls.target.copy(OV.t);
+function flyTo(p,t,dur){fly={p0:camera.position.clone(),t0:controls.target.clone(),p1:p,t1:t,t:0,dur:dur||1.3}}
+controls.addEventListener('start',()=>{fly=null;follow=false});
+$('reset').addEventListener('click',()=>{follow=false;flyTo(OV.p.clone(),OV.t.clone(),1.4);clearSel()});
+
+/* walking */
+let walking=false,paused=true,dist=0,nextStop=0,hold=0,finished=false;
+const ICON={play:'<svg viewBox="0 0 16 16"><path d="M3 1.5 L14 8 L3 14.5Z"/></svg>',pause:'<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>'};
+function setBtn(){walkBtn.innerHTML=(finished?ICON.play+'Walk again':!walking?ICON.play+'Walk the route':paused?ICON.play+'Resume':ICON.pause+'Pause')}
+function pauseWalk(){if(walking&&!paused){paused=true;setBtn()}follow=false}
+walkBtn.addEventListener('click',()=>{
+  if(finished||!walking){walking=true;finished=false;dist=0;nextStop=0;hold=0;live.count=0;clearSel();
+    walker.position.set(pts[0].x,.1,pts[0].z);flyTo(new T.Vector3(pts[0].x+26,34,pts[0].z+44),new T.Vector3(pts[0].x,2,pts[0].z),1.3);paused=false;follow=true}
+  else{paused=!paused;follow=!paused}
+  setBtn()});
+setBtn();
+
+/* picking */
+const ray=new T.Raycaster(),mouse=new T.Vector2();let down=null;
+const pickables=[];spots.forEach(s=>s.group.traverse(m=>m.isMesh&&pickables.push(m)));
+function pick(e){const r=canvas.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mouse,camera);const h=ray.intersectObjects(pickables,false)[0];return h?h.object.userData.sid:null}
+canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+canvas.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5){const id=pick(e);if(id)select(id,true);}down=null});
+canvas.addEventListener('pointermove',e=>{if(e.buttons)return;canvas.style.cursor=pick(e)?'pointer':'grab'});
+
+/* ---------- loop ---------- */
+function resize(){const w=app.clientWidth,h=app.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(app);resize();
+const clock=new T.Clock(),v3=new T.Vector3(),tmp=new T.Vector3(),needle=$('needle');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function frame(){
+  const dt=Math.min(clock.getDelta(),.05),time=clock.elapsedTime;
+  if(fly){fly.t+=dt/fly.dur;const e=ease(clamp(fly.t));camera.position.lerpVectors(fly.p0,fly.p1,e);controls.target.lerpVectors(fly.t0,fly.t1,e);if(fly.t>=1)fly=null}
+  if(walking&&!paused){
+    if(hold>0){hold-=dt}else{
+      dist+=11*dt;
+      if(nextStop<stops.length&&dist>=stops[nextStop].d){dist=stops[nextStop].d;select(stops[nextStop].id,false);hold=1.7;nextStop++}
+      if(dist>=total){dist=total;finished=true;paused=true;follow=false;setBtn()}
+    }
+    posAt(dist,v3);walker.position.set(v3.x,.1,v3.z);
+    let n=0;while(n<prints.length&&prints[n].d<=dist)n++;live.count=n;
+    if(follow&&!fly){tmp.copy(controls.target);controls.target.lerp(new T.Vector3(v3.x,2,v3.z),.06);camera.position.add(controls.target.clone().sub(tmp))}
+  }
+  walker.children[2].scale.setScalar(1+.15*Math.sin(time*5));
+  if(selRing.visible&&!reduce){selRing.material.opacity=.6+.35*Math.sin(time*3.2)}
+  const s=.5+.5*Math.sin(time*.18);cablePos(s,v3);cabins[0].position.copy(v3);cablePos(1-s,v3);cabins[1].position.copy(v3);
+  controls.update();
+  // compass
+  const az=Math.atan2(camera.position.x-controls.target.x,camera.position.z-controls.target.z);
+  needle.setAttribute('transform','rotate('+(-az*180/Math.PI+180)+' 20 20)');
+  renderer.render(scene,camera);
+  const w=app.clientWidth,h=app.clientHeight;
+  for(const l of L){v3.copy(l.p).project(camera);const vis=v3.z<1&&v3.z>-1&&Math.abs(v3.x)<1.15&&Math.abs(v3.y)<1.15;
+    l.el.style.display=vis?'':'none';if(vis)l.el.style.transform='translate('+((v3.x*.5+.5)*w).toFixed(1)+'px,'+((-v3.y*.5+.5)*h).toFixed(1)+'px) '+(l.tag?'translate(-50%,-50%)':'translate(-50%,-100%)')}
+  requestAnimationFrame(frame);
+}
+// pin/tag CSS uses own translate; reset the CSS translate to avoid doubling
+document.querySelectorAll('.pin,.tag').forEach(e=>{e.style.transform='none'});
+frame();
+})();
+</script>
+
+</body></html>
